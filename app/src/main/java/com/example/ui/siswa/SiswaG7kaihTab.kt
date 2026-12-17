@@ -159,6 +159,8 @@ fun SiswaG7kaihTab(
         TimeAndLocationUtils.isTimeInRange(nowHHmm, schoolConfig.maghribTime, schoolConfig.maghribEndTime)
     val isIsyaOpen = !schoolConfig.ibadahTimeLockEnabled ||
         TimeAndLocationUtils.isTimeInRange(nowHHmm, schoolConfig.isyaTime, schoolConfig.isyaEndTime)
+    val isNonIslamIbadahOpen = !schoolConfig.nonIslamTimeLockEnabled ||
+        TimeAndLocationUtils.isTimeInRange(nowHHmm, schoolConfig.nonIslamIbadahStart, schoolConfig.nonIslamIbadahEnd)
     val isMakanPagiOpen = !schoolConfig.makanPagiTimeLockEnabled ||
         TimeAndLocationUtils.isTimeInRange(nowHHmm, schoolConfig.makanPagiStart, schoolConfig.makanPagiEnd)
     val isMakanSiangOpen = !schoolConfig.makanSiangTimeLockEnabled ||
@@ -437,15 +439,26 @@ fun SiswaG7kaihTab(
                     "Jadwal: ${schoolConfig.prayerRegion}" +
                         if (schoolConfig.ibadahTimeLockEnabled) " • Terkunci di luar jam shalat ($nowHHmm)" else ""
                 } else {
-                    "Catatan kegiatan ibadah harian"
+                    "Rentang waktu: ${schoolConfig.nonIslamIbadahStart}–${schoolConfig.nonIslamIbadahEnd}" +
+                        if (schoolConfig.nonIslamTimeLockEnabled) " • Terkunci di luar jadwal ($nowHHmm)" else ""
                 },
                 icon = Icons.Filled.Mosque,
                 checked = computedIbadahDone,
-                checkboxEnabled = !isIslam,
+                checkboxEnabled = if (isIslam) false else isNonIslamIbadahOpen,
+                onLockedAttempt = if (!isIslam) {
+                    {
+                        notifyTimeLocked("Pencatatan ibadah ${student.religion} terkunci. Hanya dapat diisi pukul ${schoolConfig.nonIslamIbadahStart}–${schoolConfig.nonIslamIbadahEnd}.")
+                    }
+                } else null,
                 onCheckedChange = { checked ->
                     if (!isIslam) {
-                        hasUserEdited = true
-                        nonIslamDone = checked
+                        if (!isNonIslamIbadahOpen) {
+                            notifyTimeLocked("Pencatatan ibadah ${student.religion} terkunci. Hanya dapat diisi pukul ${schoolConfig.nonIslamIbadahStart}–${schoolConfig.nonIslamIbadahEnd}.")
+                        } else {
+                            timeLockError = null
+                            hasUserEdited = true
+                            nonIslamDone = checked
+                        }
                     }
                 }
             ) {
@@ -524,15 +537,50 @@ fun SiswaG7kaihTab(
                         }
                     }
                 } else {
-                    OutlinedTextField(
-                        value = nonIslamNote,
-                        onValueChange = {
-                            hasUserEdited = true
-                            nonIslamNote = it
-                        },
-                        label = { Text("Catatan Ibadah / Doa Harian") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .then(
+                                    if (!isNonIslamIbadahOpen) {
+                                        Modifier.clickable {
+                                            notifyTimeLocked("Pencatatan ibadah ${student.religion} terkunci. Hanya dapat diisi pukul ${schoolConfig.nonIslamIbadahStart}–${schoolConfig.nonIslamIbadahEnd}.")
+                                        }
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Jadwal Ibadah ${student.religion}: ${schoolConfig.nonIslamIbadahStart}–${schoolConfig.nonIslamIbadahEnd}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (schoolConfig.nonIslamTimeLockEnabled) {
+                                StatusBadge(
+                                    text = if (isNonIslamIbadahOpen) "Buka" else "Terkunci",
+                                    tone = if (isNonIslamIbadahOpen) "INFO" else "WARNING"
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = nonIslamNote,
+                            enabled = isNonIslamIbadahOpen,
+                            onValueChange = {
+                                if (isNonIslamIbadahOpen) {
+                                    timeLockError = null
+                                    hasUserEdited = true
+                                    nonIslamNote = it
+                                }
+                            },
+                            label = { Text("Catatan Ibadah / Doa Harian") },
+                            modifier = Modifier.fillMaxWidth().testTag("g7_non_islam_note_input")
+                        )
+                    }
                 }
             }
         }

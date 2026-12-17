@@ -158,6 +158,9 @@ fun AdminSettingsScreen(
     var maghribEndTime by remember(config) { mutableStateOf(config.maghribEndTime) }
     var isyaEndTime by remember(config) { mutableStateOf(config.isyaEndTime) }
     var ibadahTimeLockEnabled by remember(config) { mutableStateOf(config.ibadahTimeLockEnabled) }
+    var nonIslamIbadahStart by remember(config) { mutableStateOf(config.nonIslamIbadahStart) }
+    var nonIslamIbadahEnd by remember(config) { mutableStateOf(config.nonIslamIbadahEnd) }
+    var nonIslamTimeLockEnabled by remember(config) { mutableStateOf(config.nonIslamTimeLockEnabled) }
 
     var bangunStart by remember(config) { mutableStateOf(config.bangunPagiStart) }
     var bangunEnd by remember(config) { mutableStateOf(config.bangunPagiEnd) }
@@ -498,7 +501,7 @@ fun AdminSettingsScreen(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Jadwal Salat 5 Waktu & Kunci Waktu Ibadah", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Jadwal & Kunci Waktu Ibadah (Islam & Non-Islam)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(TimeAndLocationUtils.WIB_PRAYER_PRESETS) { preset ->
                                 FilterChip(
@@ -558,6 +561,42 @@ fun AdminSettingsScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(value = isyaTime, onValueChange = { isyaTime = it }, label = { Text("Isya Mulai") }, singleLine = true, modifier = Modifier.weight(1f).testTag("isya_start_input"))
                             OutlinedTextField(value = isyaEndTime, onValueChange = { isyaEndTime = it }, label = { Text("Isya Selesai") }, singleLine = true, modifier = Modifier.weight(1f).testTag("isya_end_input"))
+                        }
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Kunci Waktu Ibadah (Agama Lain / Non-Islam)", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "Berlaku untuk siswa Kristen, Katolik, Hindu, Buddha & Konghucu di luar jam mulai–selesai.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = nonIslamTimeLockEnabled,
+                                onCheckedChange = { nonIslamTimeLockEnabled = it },
+                                modifier = Modifier.testTag("toggle_non_islam_time_lock_switch")
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = nonIslamIbadahStart,
+                                onValueChange = { nonIslamIbadahStart = it },
+                                label = { Text("Non-Islam Mulai (HH:mm)") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f).testTag("non_islam_ibadah_start_input")
+                            )
+                            OutlinedTextField(
+                                value = nonIslamIbadahEnd,
+                                onValueChange = { nonIslamIbadahEnd = it },
+                                label = { Text("Non-Islam Selesai (HH:mm)") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f).testTag("non_islam_ibadah_end_input")
+                            )
                         }
                     }
                 }
@@ -723,6 +762,7 @@ fun AdminSettingsScreen(
                             asharTime, asharEndTime,
                             maghribTime, maghribEndTime,
                             isyaTime, isyaEndTime,
+                            nonIslamIbadahStart, nonIslamIbadahEnd,
                             bangunStart, bangunEnd,
                             makanPagiStart, makanPagiEnd,
                             makanSiangStart, makanSiangEnd,
@@ -754,6 +794,9 @@ fun AdminSettingsScreen(
                             maghribEndTime = maghribEndTime.trim(),
                             isyaEndTime = isyaEndTime.trim(),
                             ibadahTimeLockEnabled = ibadahTimeLockEnabled,
+                            nonIslamIbadahStart = nonIslamIbadahStart.trim(),
+                            nonIslamIbadahEnd = nonIslamIbadahEnd.trim(),
+                            nonIslamTimeLockEnabled = nonIslamTimeLockEnabled,
                             bangunPagiStart = bangunStart.trim(),
                             bangunPagiEnd = bangunEnd.trim(),
                             makanPagiStart = makanPagiStart.trim(),

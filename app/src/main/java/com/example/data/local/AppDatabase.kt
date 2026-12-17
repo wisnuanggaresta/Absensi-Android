@@ -23,7 +23,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PendingSyncEntity::class,
         LocalSessionEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -128,6 +128,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE school_config ADD COLUMN nonIslamIbadahStart TEXT NOT NULL DEFAULT '05:00'")
+                db.execSQL("ALTER TABLE school_config ADD COLUMN nonIslamIbadahEnd TEXT NOT NULL DEFAULT '21:00'")
+                db.execSQL("ALTER TABLE school_config ADD COLUMN nonIslamTimeLockEnabled INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -135,7 +143,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "upt_smpn3_ponggok.db"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { INSTANCE = it }

@@ -118,6 +118,9 @@ service cloud.firestore {
              optStr(data, 'maghribEndTime', 10) &&
              optStr(data, 'isyaEndTime', 10) &&
              (!('ibadahTimeLockEnabled' in data) || data.ibadahTimeLockEnabled is bool) &&
+             optStr(data, 'nonIslamIbadahStart', 10) &&
+             optStr(data, 'nonIslamIbadahEnd', 10) &&
+             (!('nonIslamTimeLockEnabled' in data) || data.nonIslamTimeLockEnabled is bool) &&
              optStr(data, 'bangunPagiStart', 10) &&
              optStr(data, 'bangunPagiEnd', 10) &&
              optStr(data, 'makanPagiStart', 10) &&
