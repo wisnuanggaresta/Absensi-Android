@@ -1,0 +1,585 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+
+    function isBootstrapAdmin() {
+      return hasVerifiedEmail() && request.auth.token.email == 'smpnegeri3ponggok@gmail.com';
+    }
+
+    function bindingPath(uid) {
+      return /databases/$(database)/documents/user_bindings/$(uid);
+    }
+
+    function hasBinding() {
+      return isSignedIn() && exists(bindingPath(request.auth.uid));
+    }
+
+    function bindingData() {
+      return get(bindingPath(request.auth.uid)).data;
+    }
+
+    function isActiveMember() {
+      return isBootstrapAdmin() || (hasBinding() && bindingData().active == true);
+    }
+
+    function myRole() {
+      return isBootstrapAdmin() ? 'ADMIN' : (hasBinding() ? bindingData().role : '');
+    }
+
+    function myAccountId() {
+      return hasBinding() ? bindingData().accountId : '';
+    }
+
+    function isAdmin() {
+      return isActiveMember() && myRole() == 'ADMIN';
+    }
+
+    function isWaliKelas() {
+      return isActiveMember() && myRole() == 'WALI_KELAS';
+    }
+
+    function isGuruBk() {
+      return isActiveMember() && myRole() == 'GURU_BK';
+    }
+
+    function isPerpustakaan() {
+      return isActiveMember() && myRole() == 'PERPUSTAKAAN';
+    }
+
+    function isStaff() {
+      return isActiveMember() && myRole() in ['ADMIN', 'WALI_KELAS', 'GURU_BK', 'PERPUSTAKAAN'];
+    }
+
+    function validStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function optStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function validTimestampsOnCreate(data) {
+      return data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function validTimestampsOnUpdate(data) {
+      return data.createdAt == existing().createdAt &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Validation Helpers ---
+    function isValidSchoolConfig(data) {
+      return validStr(data.bootstrapAdminEmail, 5, 120) &&
+             validStr(data.schoolName, 2, 100) &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             data.geofenceRadiusMeters is number && data.geofenceRadiusMeters >= 10 && data.geofenceRadiusMeters <= 10000 &&
+             optStr(data, 'checkInStart', 10) &&
+             optStr(data, 'checkInEnd', 10) &&
+             optStr(data, 'checkOutStart', 10) &&
+             optStr(data, 'checkOutEnd', 10) &&
+             (!('dzuhurAttendanceEnabled' in data) || data.dzuhurAttendanceEnabled is bool) &&
+             optStr(data, 'prayerRegion', 80) &&
+             optStr(data, 'subuhTime', 10) &&
+             optStr(data, 'dzuhurTime', 10) &&
+             optStr(data, 'asharTime', 10) &&
+             optStr(data, 'maghribTime', 10) &&
+             optStr(data, 'isyaTime', 10) &&
+             optStr(data, 'bangunPagiStart', 10) &&
+             optStr(data, 'bangunPagiEnd', 10) &&
+             optStr(data, 'tidurCepatStart', 10) &&
+             optStr(data, 'tidurCepatEnd', 10) &&
+             (!('g7kaihTimeLockEnabled' in data) || data.g7kaihTimeLockEnabled is bool) &&
+             (!('g7kaihReminderEnabled' in data) || data.g7kaihReminderEnabled is bool) &&
+             optStr(data, 'g7kaihMorningAlarmTime', 10) &&
+             optStr(data, 'g7kaihNightAlarmTime', 10) &&
+             optStr(data, 'driveBridgeUrl', 300) &&
+             optStr(data, 'driveBridgeSecret', 128) &&
+             (!('healthyMenuOptions' in data) || (data.healthyMenuOptions is list && data.healthyMenuOptions.size() <= 40 && (data.healthyMenuOptions.size() == 0 || data.healthyMenuOptions[0] is string)));
+    }
+
+    function isValidAccount(data) {
+      return validStr(data.email, 3, 120) &&
+             validStr(data.username, 2, 60) &&
+             validStr(data.passwordHash, 1, 256) &&
+             validStr(data.passwordSalt, 1, 128) &&
+             validStr(data.fullName, 1, 120) &&
+             data.role in ['ADMIN', 'WALI_KELAS', 'GURU_BK', 'PERPUSTAKAAN', 'SISWA'] &&
+             optStr(data, 'nisnOrNip', 40) &&
+             optStr(data, 'className', 30) &&
+             optStr(data, 'religion', 30) &&
+             data.active is bool &&
+             (!('mustChangeCredentials' in data) || data.mustChangeCredentials is bool) &&
+             (!('googleLinked' in data) || data.googleLinked is bool) &&
+             optStr(data, 'linkedUid', 128) &&
+             optStr(data, 'faceEmbeddingCsv', 4000) &&
+             (!('faceSampleCount' in data) || (data.faceSampleCount is int && data.faceSampleCount >= 0 && data.faceSampleCount <= 100));
+    }
+
+    function isValidUserBinding(data) {
+      return validStr(data.userId, 1, 128) &&
+             validStr(data.accountId, 1, 128) &&
+             validStr(data.email, 3, 120) &&
+             data.role in ['ADMIN', 'WALI_KELAS', 'GURU_BK', 'PERPUSTAKAAN', 'SISWA'] &&
+             optStr(data, 'className', 30) &&
+             data.active is bool;
+    }
+
+    function isValidAttendance(data) {
+      return validStr(data.userId, 1, 128) &&
+             validStr(data.studentAccountId, 1, 128) &&
+             validStr(data.studentName, 1, 120) &&
+             optStr(data, 'studentNisn', 40) &&
+             validStr(data.className, 0, 30) &&
+             validStr(data.dateKey, 8, 20) &&
+             optStr(data, 'checkInTime', 16) &&
+             optStr(data, 'checkInMethod', 40) &&
+             (!('checkInLat' in data) || data.checkInLat is number) &&
+             (!('checkInLng' in data) || data.checkInLng is number) &&
+             (!('checkInInGeofence' in data) || data.checkInInGeofence is bool) &&
+             optStr(data, 'checkOutTime', 16) &&
+             optStr(data, 'checkOutMethod', 40) &&
+             optStr(data, 'dzuhurTime', 16) &&
+             optStr(data, 'dzuhurMethod', 50) &&
+             optStr(data, 'dzuhurRecordedBy', 120) &&
+             data.status in ['HADIR', 'TERLAMBAT', 'IZIN', 'SAKIT', 'DISPENSASI', 'ALPHA'];
+    }
+
+    function isValidG7kaihLog(data) {
+      return validStr(data.userId, 1, 128) &&
+             validStr(data.studentAccountId, 1, 128) &&
+             validStr(data.studentName, 1, 120) &&
+             validStr(data.className, 0, 30) &&
+             validStr(data.dateKey, 8, 20) &&
+             (!('bangunPagiDone' in data) || data.bangunPagiDone is bool) &&
+             optStr(data, 'bangunPagiTime', 16) &&
+             (!('beribadahDone' in data) || data.beribadahDone is bool) &&
+             optStr(data, 'religion', 30) &&
+             (!('subuhDone' in data) || data.subuhDone is bool) &&
+             (!('dzuhurDone' in data) || data.dzuhurDone is bool) &&
+             (!('asharDone' in data) || data.asharDone is bool) &&
+             (!('maghribDone' in data) || data.maghribDone is bool) &&
+             (!('isyaDone' in data) || data.isyaDone is bool) &&
+             optStr(data, 'nonIslamNote', 300) &&
+             (!('berolahragaDone' in data) || data.berolahragaDone is bool) &&
+             optStr(data, 'olahragaType', 100) &&
+             optStr(data, 'olahragaTime', 16) &&
+             (!('makanSehatDone' in data) || data.makanSehatDone is bool) &&
+             optStr(data, 'sarapanMenu', 150) &&
+             optStr(data, 'makanSiangMenu', 150) &&
+             optStr(data, 'makanMalamMenu', 150) &&
+             (!('gemarBelajarDone' in data) || data.gemarBelajarDone is bool) &&
+             optStr(data, 'belajarNote', 400) &&
+             (!('libraryAutoSynced' in data) || data.libraryAutoSynced is bool) &&
+             (!('bermasyarakatDone' in data) || data.bermasyarakatDone is bool) &&
+             optStr(data, 'masyarakatNote', 400) &&
+             optStr(data, 'masyarakatPhotoBase64', 180000) &&
+             (!('tidurCepatDone' in data) || data.tidurCepatDone is bool) &&
+             optStr(data, 'tidurCepatTime', 16);
+    }
+
+    function isValidLeaveRequest(data) {
+      return validStr(data.userId, 1, 128) &&
+             validStr(data.studentAccountId, 1, 128) &&
+             validStr(data.studentName, 1, 120) &&
+             optStr(data, 'studentNisn', 40) &&
+             validStr(data.className, 0, 30) &&
+             data.type in ['IZIN', 'SAKIT', 'DISPENSASI'] &&
+             validStr(data.dateKey, 8, 20) &&
+             validStr(data.reason, 1, 500) &&
+             optStr(data, 'attachmentBase64', 180000) &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             optStr(data, 'reviewedBy', 120) &&
+             optStr(data, 'reviewNote', 300);
+    }
+
+    function isValidNameCorrection(data) {
+      return validStr(data.userId, 1, 128) &&
+             validStr(data.studentAccountId, 1, 128) &&
+             validStr(data.currentName, 1, 120) &&
+             validStr(data.requestedName, 1, 120) &&
+             optStr(data, 'studentNisn', 40) &&
+             optStr(data, 'className', 30) &&
+             data.documentType in ['KK', 'AKTE_KELAHIRAN'] &&
+             optStr(data, 'attachmentBase64', 180000) &&
+             optStr(data, 'reason', 400) &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             optStr(data, 'reviewedBy', 120) &&
+             optStr(data, 'reviewNote', 300);
+    }
+
+    function isValidLibraryBook(data) {
+      return validStr(data.bookCode, 1, 60) &&
+             validStr(data.title, 1, 200) &&
+             validStr(data.publisher, 0, 120) &&
+             optStr(data, 'category', 60) &&
+             data.totalStock is int && data.totalStock >= 0 && data.totalStock <= 10000 &&
+             data.availableStock is int && data.availableStock >= 0 && data.availableStock <= 10000;
+    }
+
+    function isValidLibraryLoan(data) {
+      return validStr(data.userId, 1, 128) &&
+             validStr(data.bookId, 1, 128) &&
+             validStr(data.bookCode, 1, 60) &&
+             validStr(data.bookTitle, 1, 200) &&
+             validStr(data.studentAccountId, 1, 128) &&
+             validStr(data.studentName, 1, 120) &&
+             optStr(data, 'studentNisn', 40) &&
+             optStr(data, 'className', 30) &&
+             data.status in ['REQUESTED', 'APPROVED', 'BORROWED', 'RETURNED', 'REJECTED'] &&
+             optStr(data, 'borrowDateKey', 20) &&
+             optStr(data, 'dueDateKey', 20) &&
+             optStr(data, 'returnDateKey', 20) &&
+             optStr(data, 'handledBy', 120);
+    }
+
+    function isValidLibraryVisit(data) {
+      return validStr(data.userId, 1, 128) &&
+             validStr(data.studentAccountId, 1, 128) &&
+             validStr(data.studentName, 1, 120) &&
+             optStr(data, 'studentNisn', 40) &&
+             optStr(data, 'className', 30) &&
+             validStr(data.dateKey, 8, 20) &&
+             validStr(data.visitTime, 1, 20) &&
+             optStr(data, 'activityNote', 300) &&
+             optStr(data, 'recordedBy', 120);
+    }
+
+    function isValidSchoolMessage(data) {
+      return validStr(data.title, 1, 120) &&
+             validStr(data.body, 1, 1000) &&
+             validStr(data.senderName, 1, 120) &&
+             validStr(data.senderRole, 1, 40) &&
+             data.targetType in ['STUDENT', 'CLASS', 'ALL'] &&
+             optStr(data, 'targetAccountId', 128) &&
+             optStr(data, 'targetClassName', 30) &&
+             (!('readByAccountIds' in data) || (data.readByAccountIds is list && data.readByAccountIds.size() <= 500));
+    }
+
+    function isValidDeviceScanEvent(data) {
+      return validStr(data.deviceId, 1, 80) &&
+             optStr(data, 'deviceName', 100) &&
+             data.scanSource in ['CLOUD_BRIDGE', 'WEBHOOK_LAN', 'HTTP_POLL', 'WEBSOCKET', 'USB_HID'] &&
+             validStr(data.studentNisn, 1, 40) &&
+             optStr(data, 'studentName', 120) &&
+             data.direction in ['DATANG', 'PULANG', 'AUTO'] &&
+             (!('confidence' in data) || data.confidence is number) &&
+             data.processed is bool &&
+             validStr(data.dateKey, 8, 20) &&
+             optStr(data, 'scanTime', 20);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. School Config
+    match /school_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isAdmin();
+      allow create: if isValidId(configId) &&
+                       (isBootstrapAdmin() || isAdmin()) &&
+                       isValidSchoolConfig(incoming()) &&
+                       validTimestampsOnCreate(incoming());
+      allow update: if isValidId(configId) &&
+                       (isBootstrapAdmin() || isAdmin()) &&
+                       isValidSchoolConfig(incoming()) &&
+                       validTimestampsOnUpdate(incoming());
+      allow delete: if false;
+    }
+
+    // 2. Accounts
+    match /accounts/{accountId} {
+      allow get: if isValidId(accountId) && (
+        isStaff() ||
+        (hasVerifiedEmail() && existing().email == request.auth.token.email)
+      );
+      allow list: if isStaff() || (hasVerifiedEmail() && existing().email == request.auth.token.email);
+      allow create: if isValidId(accountId) &&
+                       isValidAccount(incoming()) &&
+                       validTimestampsOnCreate(incoming()) && (
+                         isAdmin() ||
+                         (isBootstrapAdmin() && incoming().email == request.auth.token.email && incoming().role == 'ADMIN')
+                       );
+      allow update: if isValidId(accountId) &&
+                       isValidAccount(incoming()) &&
+                       validTimestampsOnUpdate(incoming()) && (
+                         isAdmin() ||
+                         (hasVerifiedEmail() &&
+                          existing().email == request.auth.token.email &&
+                          existing().active == true &&
+                          incoming().email == existing().email &&
+                          incoming().role == existing().role &&
+                          incoming().active == existing().active &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'linkedUid', 'googleLinked', 'username', 'passwordHash', 'passwordSalt', 'mustChangeCredentials', 'updatedAt'
+                          ]))
+                       );
+      allow delete: if isValidId(accountId) && isAdmin();
+    }
+
+    // 3. User Bindings (UID -> Verified Account & Role)
+    match /user_bindings/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(uid) &&
+                               isSignedIn() &&
+                               request.auth.uid == uid &&
+                               incoming().userId == request.auth.uid &&
+                               isValidUserBinding(incoming()) && (
+                                 (isBootstrapAdmin() && incoming().role == 'ADMIN' && incoming().email == request.auth.token.email) ||
+                                 (hasVerifiedEmail() &&
+                                  exists(/databases/$(database)/documents/accounts/$(incoming().accountId)) &&
+                                  get(/databases/$(database)/documents/accounts/$(incoming().accountId)).data.email == request.auth.token.email &&
+                                  get(/databases/$(database)/documents/accounts/$(incoming().accountId)).data.active == true &&
+                                  get(/databases/$(database)/documents/accounts/$(incoming().accountId)).data.role == incoming().role &&
+                                  incoming().email == request.auth.token.email)
+                               );
+      allow delete: if isValidId(uid) && (isAdmin() || (isSignedIn() && request.auth.uid == uid));
+    }
+
+    // 4. Attendance
+    match /attendance/{recordId} {
+      allow get: if isValidId(recordId) && isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        existing().studentAccountId == myAccountId() ||
+        isStaff()
+      );
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        isStaff()
+      );
+      allow create: if isValidId(recordId) &&
+                       isSignedIn() &&
+                       (isAdmin() || isWaliKelas() || isGuruBk()) &&
+                       isValidAttendance(incoming()) &&
+                       validTimestampsOnCreate(incoming());
+      allow update: if isValidId(recordId) &&
+                       isSignedIn() &&
+                       (isAdmin() || isWaliKelas() || isGuruBk()) &&
+                       isValidAttendance(incoming()) &&
+                       validTimestampsOnUpdate(incoming());
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    // 5. G7KAIH Logs
+    match /g7kaih_logs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        existing().studentAccountId == myAccountId() ||
+        isStaff()
+      );
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        isStaff()
+      );
+      allow create: if isValidId(logId) &&
+                       isSignedIn() &&
+                       isValidG7kaihLog(incoming()) &&
+                       validTimestampsOnCreate(incoming()) && (
+                         isStaff() ||
+                         (isActiveMember() && incoming().userId == request.auth.uid && incoming().studentAccountId == myAccountId())
+                       );
+      allow update: if isValidId(logId) &&
+                       isSignedIn() &&
+                       isValidG7kaihLog(incoming()) &&
+                       validTimestampsOnUpdate(incoming()) && (
+                         isStaff() ||
+                         (isActiveMember() && existing().studentAccountId == myAccountId() && incoming().studentAccountId == existing().studentAccountId)
+                       );
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // 6. Leave Requests (Izin / Sakit / Dispensasi)
+    match /leave_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        existing().studentAccountId == myAccountId() ||
+        isStaff()
+      );
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        isStaff()
+      );
+      allow create: if isValidId(requestId) &&
+                       isSignedIn() &&
+                       isActiveMember() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().studentAccountId == myAccountId() &&
+                       incoming().status == 'PENDING' &&
+                       isValidLeaveRequest(incoming()) &&
+                       validTimestampsOnCreate(incoming());
+      allow update: if isValidId(requestId) &&
+                       isSignedIn() &&
+                       isValidLeaveRequest(incoming()) &&
+                       validTimestampsOnUpdate(incoming()) && (
+                         (isAdmin() || isWaliKelas() || isGuruBk()) &&
+                         incoming().studentAccountId == existing().studentAccountId &&
+                         incoming().userId == existing().userId
+                       );
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // 7. Name Corrections (Koreksi Nama)
+    match /name_corrections/{correctionId} {
+      allow get: if isValidId(correctionId) && isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        existing().studentAccountId == myAccountId() ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(correctionId) &&
+                       isSignedIn() &&
+                       isActiveMember() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().studentAccountId == myAccountId() &&
+                       incoming().status == 'PENDING' &&
+                       isValidNameCorrection(incoming()) &&
+                       validTimestampsOnCreate(incoming());
+      allow update: if isValidId(correctionId) &&
+                       isAdmin() &&
+                       isValidNameCorrection(incoming()) &&
+                       validTimestampsOnUpdate(incoming()) &&
+                       incoming().studentAccountId == existing().studentAccountId &&
+                       incoming().userId == existing().userId;
+      allow delete: if isValidId(correctionId) && isAdmin();
+    }
+
+    // 8. Library Books
+    match /library_books/{bookId} {
+      allow get: if isValidId(bookId) && isActiveMember();
+      allow list: if isActiveMember();
+      allow create: if isValidId(bookId) &&
+                       (isAdmin() || isPerpustakaan()) &&
+                       isValidLibraryBook(incoming()) &&
+                       validTimestampsOnCreate(incoming());
+      allow update: if isValidId(bookId) &&
+                       (isAdmin() || isPerpustakaan()) &&
+                       isValidLibraryBook(incoming()) &&
+                       validTimestampsOnUpdate(incoming());
+      allow delete: if isValidId(bookId) && (isAdmin() || isPerpustakaan());
+    }
+
+    // 9. Library Loans
+    match /library_loans/{loanId} {
+      allow get: if isValidId(loanId) && isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        existing().studentAccountId == myAccountId() ||
+        isAdmin() ||
+        isPerpustakaan()
+      );
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        isAdmin() ||
+        isPerpustakaan()
+      );
+      allow create: if isValidId(loanId) &&
+                       isSignedIn() &&
+                       isActiveMember() &&
+                       incoming().userId == request.auth.uid &&
+                       isValidLibraryLoan(incoming()) &&
+                       validTimestampsOnCreate(incoming()) && (
+                         (incoming().studentAccountId == myAccountId() && incoming().status == 'REQUESTED') ||
+                         isAdmin() ||
+                         isPerpustakaan()
+                       );
+      allow update: if isValidId(loanId) &&
+                       (isAdmin() || isPerpustakaan()) &&
+                       isValidLibraryLoan(incoming()) &&
+                       validTimestampsOnUpdate(incoming());
+      allow delete: if isValidId(loanId) && (isAdmin() || isPerpustakaan());
+    }
+
+    // 10. Library Visits
+    match /library_visits/{visitId} {
+      allow get: if isValidId(visitId) && isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        existing().studentAccountId == myAccountId() ||
+        isStaff()
+      );
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        isStaff()
+      );
+      allow create: if isValidId(visitId) &&
+                       (isAdmin() || isPerpustakaan()) &&
+                       isValidLibraryVisit(incoming()) &&
+                       validTimestampsOnCreate(incoming());
+      allow update: if isValidId(visitId) &&
+                       (isAdmin() || isPerpustakaan()) &&
+                       isValidLibraryVisit(incoming()) &&
+                       validTimestampsOnUpdate(incoming());
+      allow delete: if isValidId(visitId) && (isAdmin() || isPerpustakaan());
+    }
+
+    // 11. Messages
+    match /messages/{messageId} {
+      allow get: if isValidId(messageId) && isActiveMember() && (
+        isStaff() ||
+        existing().targetType == 'ALL' ||
+        (existing().targetType == 'CLASS' && existing().targetClassName == bindingData().className) ||
+        (existing().targetType == 'STUDENT' && existing().targetAccountId == myAccountId())
+      );
+      allow list: if isActiveMember() && (
+        isStaff() ||
+        existing().targetType == 'ALL' ||
+        existing().targetAccountId == myAccountId() ||
+        existing().targetClassName == bindingData().className
+      );
+      allow create: if isValidId(messageId) &&
+                       isStaff() &&
+                       isValidSchoolMessage(incoming()) &&
+                       validTimestampsOnCreate(incoming());
+      allow update: if isValidId(messageId) &&
+                       isActiveMember() &&
+                       isValidSchoolMessage(incoming()) &&
+                       validTimestampsOnUpdate(incoming()) && (
+                         isStaff() ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readByAccountIds', 'updatedAt'])
+                       );
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // 12. Device Scan Events (Cloud Bridge)
+    match /device_scan_events/{eventId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(eventId) &&
+                       isAdmin() &&
+                       isValidDeviceScanEvent(incoming()) &&
+                       validTimestampsOnCreate(incoming());
+      allow update: if isValidId(eventId) &&
+                       isAdmin() &&
+                       isValidDeviceScanEvent(incoming()) &&
+                       validTimestampsOnUpdate(incoming());
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+  }
+}

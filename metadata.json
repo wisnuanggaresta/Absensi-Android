@@ -1,0 +1,6 @@
+{
+  "name": "UPT SMPN 3 Ponggok",
+  "description": "Aplikasi presensi biometrik wajah & barcode, G7KAIH, izin/sakit, dan perpustakaan offline-first untuk SMP Negeri 3 Ponggok.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

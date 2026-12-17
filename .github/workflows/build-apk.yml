@@ -1,0 +1,46 @@
+name: Build Android APK (UPT SMPN 3 Ponggok)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositori
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Beri izin eksekusi Gradle Wrapper
+        run: chmod +x ./gradlew
+
+      - name: Siapkan debug.keystore
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Build Debug APK Universal
+        run: ./gradlew assembleDebug
+
+      - name: Salin & beri nama file APK
+        run: |
+          mkdir -p release-apk
+          cp app/build/outputs/apk/debug/app-debug.apk release-apk/UPT-SMPN3-Ponggok.apk
+
+      - name: Upload APK sebagai Artifact GitHub
+        uses: actions/upload-artifact@v4
+        with:
+          name: UPT-SMPN3-Ponggok-APK
+          path: release-apk/UPT-SMPN3-Ponggok.apk
+          retention-days: 90

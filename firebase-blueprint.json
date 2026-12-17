@@ -1,0 +1,339 @@
+{
+  "entities": {
+    "SchoolConfig": {
+      "title": "SchoolConfig",
+      "description": "Global school configuration for UPT SMPN 3 Ponggok including geofence, prayer times, attendance windows, G7KAIH locks, and healthy menu options.",
+      "type": "object",
+      "properties": {
+        "bootstrapAdminEmail": { "type": "string", "description": "Primary bootstrap admin email." },
+        "schoolName": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "geofenceRadiusMeters": { "type": "number" },
+        "checkInStart": { "type": "string" },
+        "checkInEnd": { "type": "string" },
+        "checkOutStart": { "type": "string" },
+        "checkOutEnd": { "type": "string" },
+        "dzuhurAttendanceEnabled": { "type": "boolean" },
+        "prayerRegion": { "type": "string" },
+        "subuhTime": { "type": "string" },
+        "dzuhurTime": { "type": "string" },
+        "asharTime": { "type": "string" },
+        "maghribTime": { "type": "string" },
+        "isyaTime": { "type": "string" },
+        "bangunPagiStart": { "type": "string" },
+        "bangunPagiEnd": { "type": "string" },
+        "tidurCepatStart": { "type": "string" },
+        "tidurCepatEnd": { "type": "string" },
+        "g7kaihTimeLockEnabled": { "type": "boolean" },
+        "g7kaihReminderEnabled": { "type": "boolean" },
+        "g7kaihMorningAlarmTime": { "type": "string" },
+        "g7kaihNightAlarmTime": { "type": "string" },
+        "driveBridgeUrl": { "type": "string", "description": "Google Apps Script Web App URL for Google Drive storage bridge." },
+        "driveBridgeSecret": { "type": "string", "description": "Optional shared token for the Google Drive Apps Script bridge." },
+        "healthyMenuOptions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bootstrapAdminEmail", "schoolName", "latitude", "longitude", "geofenceRadiusMeters", "createdAt", "updatedAt"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Registered school user account with role, credentials hash, class assignment, and optional facial biometric vector.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "username": { "type": "string" },
+        "passwordHash": { "type": "string" },
+        "passwordSalt": { "type": "string" },
+        "fullName": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "WALI_KELAS", "GURU_BK", "PERPUSTAKAAN", "SISWA"] },
+        "nisnOrNip": { "type": "string" },
+        "className": { "type": "string" },
+        "religion": { "type": "string" },
+        "active": { "type": "boolean" },
+        "mustChangeCredentials": { "type": "boolean" },
+        "googleLinked": { "type": "boolean" },
+        "linkedUid": { "type": "string" },
+        "faceEmbeddingCsv": { "type": "string" },
+        "faceSampleCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "username", "passwordHash", "passwordSalt", "fullName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "UserBinding": {
+      "title": "UserBinding",
+      "description": "Maps authenticated Firebase UID to verified account ID and role.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "accountId": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string" },
+        "className": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "accountId", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily check-in, check-out, and Dzuhur prayer attendance record per student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentAccountId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "studentNisn": { "type": "string" },
+        "className": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "checkInTime": { "type": "string" },
+        "checkInMethod": { "type": "string" },
+        "checkInLat": { "type": "number" },
+        "checkInLng": { "type": "number" },
+        "checkInInGeofence": { "type": "boolean" },
+        "checkOutTime": { "type": "string" },
+        "checkOutMethod": { "type": "string" },
+        "dzuhurTime": { "type": "string" },
+        "dzuhurMethod": { "type": "string" },
+        "dzuhurRecordedBy": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentAccountId", "studentName", "className", "dateKey", "status", "createdAt", "updatedAt"]
+    },
+    "G7kaihLog": {
+      "title": "G7kaihLog",
+      "description": "Daily 7 Kebiasaan Anak Indonesia Hebat log per student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentAccountId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "className": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "bangunPagiDone": { "type": "boolean" },
+        "bangunPagiTime": { "type": "string" },
+        "beribadahDone": { "type": "boolean" },
+        "religion": { "type": "string" },
+        "subuhDone": { "type": "boolean" },
+        "dzuhurDone": { "type": "boolean" },
+        "asharDone": { "type": "boolean" },
+        "maghribDone": { "type": "boolean" },
+        "isyaDone": { "type": "boolean" },
+        "nonIslamNote": { "type": "string" },
+        "berolahragaDone": { "type": "boolean" },
+        "olahragaType": { "type": "string" },
+        "olahragaTime": { "type": "string" },
+        "makanSehatDone": { "type": "boolean" },
+        "sarapanMenu": { "type": "string" },
+        "makanSiangMenu": { "type": "string" },
+        "makanMalamMenu": { "type": "string" },
+        "gemarBelajarDone": { "type": "boolean" },
+        "belajarNote": { "type": "string" },
+        "libraryAutoSynced": { "type": "boolean" },
+        "bermasyarakatDone": { "type": "boolean" },
+        "masyarakatNote": { "type": "string" },
+        "masyarakatPhotoBase64": { "type": "string" },
+        "tidurCepatDone": { "type": "boolean" },
+        "tidurCepatTime": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentAccountId", "studentName", "className", "dateKey", "createdAt", "updatedAt"]
+    },
+    "LeaveRequest": {
+      "title": "LeaveRequest",
+      "description": "Student leave, sick, or dispensation request with photo attachment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentAccountId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "studentNisn": { "type": "string" },
+        "className": { "type": "string" },
+        "type": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "reason": { "type": "string" },
+        "attachmentBase64": { "type": "string" },
+        "status": { "type": "string" },
+        "reviewedBy": { "type": "string" },
+        "reviewNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentAccountId", "studentName", "className", "type", "dateKey", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "NameCorrection": {
+      "title": "NameCorrection",
+      "description": "Student name correction request verified by Admin with KK or Birth Certificate attachment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentAccountId": { "type": "string" },
+        "currentName": { "type": "string" },
+        "requestedName": { "type": "string" },
+        "studentNisn": { "type": "string" },
+        "className": { "type": "string" },
+        "documentType": { "type": "string" },
+        "attachmentBase64": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string" },
+        "reviewedBy": { "type": "string" },
+        "reviewNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentAccountId", "currentName", "requestedName", "documentType", "status", "createdAt", "updatedAt"]
+    },
+    "LibraryBook": {
+      "title": "LibraryBook",
+      "description": "Library book catalog item.",
+      "type": "object",
+      "properties": {
+        "bookCode": { "type": "string" },
+        "title": { "type": "string" },
+        "publisher": { "type": "string" },
+        "category": { "type": "string" },
+        "totalStock": { "type": "integer" },
+        "availableStock": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookCode", "title", "publisher", "totalStock", "availableStock", "createdAt", "updatedAt"]
+    },
+    "LibraryLoan": {
+      "title": "LibraryLoan",
+      "description": "Student book borrowing workflow record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookId": { "type": "string" },
+        "bookCode": { "type": "string" },
+        "bookTitle": { "type": "string" },
+        "studentAccountId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "studentNisn": { "type": "string" },
+        "className": { "type": "string" },
+        "status": { "type": "string" },
+        "borrowDateKey": { "type": "string" },
+        "dueDateKey": { "type": "string" },
+        "returnDateKey": { "type": "string" },
+        "handledBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bookId", "bookCode", "bookTitle", "studentAccountId", "studentName", "status", "createdAt", "updatedAt"]
+    },
+    "LibraryVisit": {
+      "title": "LibraryVisit",
+      "description": "Student library visit log synced with G7KAIH Gemar Belajar.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentAccountId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "studentNisn": { "type": "string" },
+        "className": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "visitTime": { "type": "string" },
+        "activityNote": { "type": "string" },
+        "recordedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentAccountId", "studentName", "dateKey", "visitTime", "createdAt", "updatedAt"]
+    },
+    "SchoolMessage": {
+      "title": "SchoolMessage",
+      "description": "G7KAIH reminder message sent by staff to students or classes.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderRole": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetAccountId": { "type": "string" },
+        "targetClassName": { "type": "string" },
+        "readByAccountIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "senderName", "senderRole", "targetType", "createdAt", "updatedAt"]
+    },
+    "DeviceScanEvent": {
+      "title": "DeviceScanEvent",
+      "description": "Cloud bridge scan events from external face scanner terminals.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string" },
+        "deviceName": { "type": "string" },
+        "scanSource": { "type": "string" },
+        "studentNisn": { "type": "string" },
+        "studentName": { "type": "string" },
+        "direction": { "type": "string" },
+        "confidence": { "type": "number" },
+        "processed": { "type": "boolean" },
+        "dateKey": { "type": "string" },
+        "scanTime": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deviceId", "scanSource", "studentNisn", "direction", "processed", "dateKey", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/school_config/{configId}": {
+      "schema": { "$ref": "#/entities/SchoolConfig" },
+      "description": "School-wide configuration settings."
+    },
+    "/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "Registered school accounts across 5 roles."
+    },
+    "/user_bindings/{uid}": {
+      "schema": { "$ref": "#/entities/UserBinding" },
+      "description": "Verified Firebase Auth UID to account & role binding."
+    },
+    "/attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily student attendance records."
+    },
+    "/g7kaih_logs/{logId}": {
+      "schema": { "$ref": "#/entities/G7kaihLog" },
+      "description": "Daily G7KAIH student habit logs."
+    },
+    "/leave_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/LeaveRequest" },
+      "description": "Leave, sick, and dispensation requests."
+    },
+    "/name_corrections/{correctionId}": {
+      "schema": { "$ref": "#/entities/NameCorrection" },
+      "description": "Student name correction requests."
+    },
+    "/library_books/{bookId}": {
+      "schema": { "$ref": "#/entities/LibraryBook" },
+      "description": "Library book catalog."
+    },
+    "/library_loans/{loanId}": {
+      "schema": { "$ref": "#/entities/LibraryLoan" },
+      "description": "Library book loans."
+    },
+    "/library_visits/{visitId}": {
+      "schema": { "$ref": "#/entities/LibraryVisit" },
+      "description": "Library student visits."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/SchoolMessage" },
+      "description": "Staff-to-student reminder messages."
+    },
+    "/device_scan_events/{eventId}": {
+      "schema": { "$ref": "#/entities/DeviceScanEvent" },
+      "description": "External scanner cloud bridge events."
+    }
+  }
+}
