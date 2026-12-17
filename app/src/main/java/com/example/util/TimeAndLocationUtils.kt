@@ -23,16 +23,21 @@ data class PrayerPreset(
     val dzuhur: String,
     val ashar: String,
     val maghrib: String,
-    val isya: String
+    val isya: String,
+    val subuhEnd: String = "05:30",
+    val dzuhurEnd: String = "14:55",
+    val asharEnd: String = "17:40",
+    val maghribEnd: String = "18:55",
+    val isyaEnd: String = "23:59"
 )
 
 object TimeAndLocationUtils {
     val WIB_PRAYER_PRESETS = listOf(
-        PrayerPreset("Kab. Blitar / Jawa Timur (WIB)", "04:15", "11:45", "15:05", "17:50", "19:00"),
-        PrayerPreset("Kota Malang / Batu (WIB)", "04:14", "11:43", "15:03", "17:48", "18:59"),
-        PrayerPreset("Kota Surabaya (WIB)", "04:12", "11:41", "15:01", "17:46", "18:57"),
-        PrayerPreset("DI Yogyakarta / Solo (WIB)", "04:20", "11:50", "15:10", "17:55", "19:05"),
-        PrayerPreset("DKI Jakarta / Jawa Barat (WIB)", "04:35", "12:00", "15:20", "18:02", "19:12")
+        PrayerPreset("Kab. Blitar / Jawa Timur (WIB)", "04:15", "11:45", "15:05", "17:50", "19:00", "05:30", "14:55", "17:40", "18:55", "23:59"),
+        PrayerPreset("Kota Malang / Batu (WIB)", "04:14", "11:43", "15:03", "17:48", "18:59", "05:29", "14:53", "17:38", "18:54", "23:59"),
+        PrayerPreset("Kota Surabaya (WIB)", "04:12", "11:41", "15:01", "17:46", "18:57", "05:27", "14:51", "17:36", "18:52", "23:59"),
+        PrayerPreset("DI Yogyakarta / Solo (WIB)", "04:20", "11:50", "15:10", "17:55", "19:05", "05:35", "15:00", "17:45", "19:00", "23:59"),
+        PrayerPreset("DKI Jakarta / Jawa Barat (WIB)", "04:35", "12:00", "15:20", "18:02", "19:12", "05:50", "15:10", "17:52", "19:07", "23:59")
     )
 
     fun todayDateKey(): String =

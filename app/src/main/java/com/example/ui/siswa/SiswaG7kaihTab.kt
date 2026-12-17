@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Diversity3
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mosque
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Restaurant
@@ -42,6 +45,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -136,6 +140,37 @@ fun SiswaG7kaihTab(
     var hasUserEdited by remember(student.id, todayKey) { mutableStateOf(false) }
     var hasPendingFlush by remember(student.id, todayKey) { mutableStateOf(false) }
     var lastRealtimeSavedAt by remember { mutableStateOf<String?>(null) }
+
+    var nowHHmm by remember { mutableStateOf(TimeAndLocationUtils.nowTimeHHmm()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowHHmm = TimeAndLocationUtils.nowTimeHHmm()
+            delay(20_000)
+        }
+    }
+
+    val isSubuhOpen = !schoolConfig.ibadahTimeLockEnabled ||
+        TimeAndLocationUtils.isTimeInRange(nowHHmm, schoolConfig.subuhTime, schoolConfig.subuhEndTime)
+    val isDzuhurOpen = !schoolConfig.ibadahTimeLockEnabled ||
+        TimeAndLocationUtils.isTimeInRange(nowHHmm, schoolConfig.dzuhurTime, schoolConfig.dzuhurEndTime)
+    val isAsharOpen = !schoolConfig.ibadahTimeLockEnabled ||
+        TimeAndLocationUtils.isTimeInRange(nowHHmm, schoolConfig.asharTime, schoolConfig.asharEndTime)
+    val isMaghribOpen = !schoolConfig.ibadahTimeLockEnabled ||
+        TimeAndLocationUtils.isTimeInRange(nowHHmm, schoolConfig.maghribTime, schoolConfig.maghribEndTime)
+    val isIsyaOpen = !schoolConfig.ibadahTimeLockEnabled ||
+        TimeAndLocationUtils.isTimeInRange(nowHHmm, schoolConfig.isyaTime, schoolConfig.isyaEndTime)
+    val isMakanPagiOpen = !schoolConfig.makanPagiTimeLockEnabled ||
+        TimeAndLocationUtils.isTimeInRange(nowHHmm, schoolConfig.makanPagiStart, schoolConfig.makanPagiEnd)
+    val isMakanSiangOpen = !schoolConfig.makanSiangTimeLockEnabled ||
+        TimeAndLocationUtils.isTimeInRange(nowHHmm, schoolConfig.makanSiangStart, schoolConfig.makanSiangEnd)
+    val isMakanMalamOpen = !schoolConfig.makanMalamTimeLockEnabled ||
+        TimeAndLocationUtils.isTimeInRange(nowHHmm, schoolConfig.makanMalamStart, schoolConfig.makanMalamEnd)
+    val isAnyMakanOpen = isMakanPagiOpen || isMakanSiangOpen || isMakanMalamOpen
+
+    fun notifyTimeLocked(message: String) {
+        timeLockError = message
+        onFeedback(message)
+    }
 
     // Merge server-side updates (e.g. Wali Kelas Dzuhur scan or Perpustakaan auto-sync)
     LaunchedEffect(existingTodayLog) {
@@ -398,9 +433,15 @@ fun SiswaG7kaihTab(
             HabitCard(
                 number = 2,
                 title = "Beribadah (${student.religion})",
-                subtitle = if (isIslam) "Jadwal wilayah: ${schoolConfig.prayerRegion}" else "Catatan kegiatan ibadah harian",
+                subtitle = if (isIslam) {
+                    "Jadwal: ${schoolConfig.prayerRegion}" +
+                        if (schoolConfig.ibadahTimeLockEnabled) " • Terkunci di luar jam shalat ($nowHHmm)" else ""
+                } else {
+                    "Catatan kegiatan ibadah harian"
+                },
                 icon = Icons.Filled.Mosque,
                 checked = computedIbadahDone,
+                checkboxEnabled = !isIslam,
                 onCheckedChange = { checked ->
                     if (!isIslam) {
                         hasUserEdited = true
@@ -410,35 +451,74 @@ fun SiswaG7kaihTab(
             ) {
                 if (isIslam) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        PrayerRow("Subuh (${schoolConfig.subuhTime})", subuhDone) {
+                        PrayerRow(
+                            label = "Subuh (${schoolConfig.subuhTime}–${schoolConfig.subuhEndTime})",
+                            checked = subuhDone,
+                            enabled = isSubuhOpen,
+                            showLockStatus = schoolConfig.ibadahTimeLockEnabled,
+                            testTag = "g7_prayer_subuh",
+                            onLockedTap = {
+                                notifyTimeLocked("Pencatatan Shalat Subuh terkunci. Hanya dapat diisi pukul ${schoolConfig.subuhTime}–${schoolConfig.subuhEndTime}.")
+                            }
+                        ) {
+                            timeLockError = null
                             hasUserEdited = true
                             subuhDone = it
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        PrayerRow(
+                            label = "Dzuhur (${schoolConfig.dzuhurTime}–${schoolConfig.dzuhurEndTime})",
+                            checked = dzuhurDone,
+                            enabled = isDzuhurOpen,
+                            showLockStatus = schoolConfig.ibadahTimeLockEnabled,
+                            extraBadge = if (existingTodayLog?.dzuhurDone == true) "Scan Wali Kelas" else null,
+                            testTag = "g7_prayer_dzuhur",
+                            onLockedTap = {
+                                notifyTimeLocked("Pencatatan Shalat Dzuhur terkunci. Hanya dapat diisi pukul ${schoolConfig.dzuhurTime}–${schoolConfig.dzuhurEndTime}.")
+                            }
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = dzuhurDone, onCheckedChange = {
-                                    hasUserEdited = true
-                                    dzuhurDone = it
-                                })
-                                Text("Dzuhur (${schoolConfig.dzuhurTime})", style = MaterialTheme.typography.bodyMedium)
-                            }
-                            if (existingTodayLog?.dzuhurDone == true) {
-                                StatusBadge("Scan Wali Kelas", "SUCCESS")
-                            }
+                            timeLockError = null
+                            hasUserEdited = true
+                            dzuhurDone = it
                         }
-                        PrayerRow("Ashar (${schoolConfig.asharTime})", asharDone) {
+                        PrayerRow(
+                            label = "Ashar (${schoolConfig.asharTime}–${schoolConfig.asharEndTime})",
+                            checked = asharDone,
+                            enabled = isAsharOpen,
+                            showLockStatus = schoolConfig.ibadahTimeLockEnabled,
+                            testTag = "g7_prayer_ashar",
+                            onLockedTap = {
+                                notifyTimeLocked("Pencatatan Shalat Ashar terkunci. Hanya dapat diisi pukul ${schoolConfig.asharTime}–${schoolConfig.asharEndTime}.")
+                            }
+                        ) {
+                            timeLockError = null
                             hasUserEdited = true
                             asharDone = it
                         }
-                        PrayerRow("Maghrib (${schoolConfig.maghribTime})", maghribDone) {
+                        PrayerRow(
+                            label = "Maghrib (${schoolConfig.maghribTime}–${schoolConfig.maghribEndTime})",
+                            checked = maghribDone,
+                            enabled = isMaghribOpen,
+                            showLockStatus = schoolConfig.ibadahTimeLockEnabled,
+                            testTag = "g7_prayer_maghrib",
+                            onLockedTap = {
+                                notifyTimeLocked("Pencatatan Shalat Maghrib terkunci. Hanya dapat diisi pukul ${schoolConfig.maghribTime}–${schoolConfig.maghribEndTime}.")
+                            }
+                        ) {
+                            timeLockError = null
                             hasUserEdited = true
                             maghribDone = it
                         }
-                        PrayerRow("Isya (${schoolConfig.isyaTime})", isyaDone) {
+                        PrayerRow(
+                            label = "Isya (${schoolConfig.isyaTime}–${schoolConfig.isyaEndTime})",
+                            checked = isyaDone,
+                            enabled = isIsyaOpen,
+                            showLockStatus = schoolConfig.ibadahTimeLockEnabled,
+                            testTag = "g7_prayer_isya",
+                            onLockedTap = {
+                                notifyTimeLocked("Pencatatan Shalat Isya terkunci. Hanya dapat diisi pukul ${schoolConfig.isyaTime}–${schoolConfig.isyaEndTime}.")
+                            }
+                        ) {
+                            timeLockError = null
                             hasUserEdited = true
                             isyaDone = it
                         }
@@ -500,24 +580,66 @@ fun SiswaG7kaihTab(
             HabitCard(
                 number = 4,
                 title = "Makan Sehat & Bergizi",
-                subtitle = "Pilih menu Sarapan, Makan Siang, dan Makan Malam",
+                subtitle = "Jadwal per makan • Pagi ${schoolConfig.makanPagiStart}–${schoolConfig.makanPagiEnd} • Siang ${schoolConfig.makanSiangStart}–${schoolConfig.makanSiangEnd} • Malam ${schoolConfig.makanMalamStart}–${schoolConfig.makanMalamEnd}",
                 icon = Icons.Filled.Restaurant,
                 checked = makanDone,
-                onCheckedChange = {
-                    hasUserEdited = true
-                    makanDone = it
+                checkboxEnabled = isAnyMakanOpen,
+                onLockedAttempt = {
+                    notifyTimeLocked("Semua jadwal Makan Sehat & Bergizi sedang terkunci di luar jam makan (sekarang $nowHHmm).")
+                },
+                onCheckedChange = { wantCheck ->
+                    if (!isAnyMakanOpen) {
+                        notifyTimeLocked("Semua jadwal Makan Sehat & Bergizi sedang terkunci di luar jam makan (sekarang $nowHHmm).")
+                    } else {
+                        timeLockError = null
+                        hasUserEdited = true
+                        makanDone = wantCheck
+                    }
                 }
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MealSelector("Sarapan", sarapanMenu, schoolConfig.healthyMenuOptions) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MealSelector(
+                        mealTitle = "Makan Pagi (Sarapan)",
+                        timeRangeLabel = "${schoolConfig.makanPagiStart}–${schoolConfig.makanPagiEnd}",
+                        showLockStatus = schoolConfig.makanPagiTimeLockEnabled,
+                        selectedValue = sarapanMenu,
+                        options = schoolConfig.healthyMenuOptions,
+                        enabled = isMakanPagiOpen,
+                        onLockedTap = {
+                            notifyTimeLocked("Pencatatan Makan Pagi terkunci. Hanya dapat diisi pukul ${schoolConfig.makanPagiStart}–${schoolConfig.makanPagiEnd}.")
+                        }
+                    ) {
+                        timeLockError = null
                         hasUserEdited = true
                         sarapanMenu = it
                     }
-                    MealSelector("Makan Siang", makanSiangMenu, schoolConfig.healthyMenuOptions) {
+                    MealSelector(
+                        mealTitle = "Makan Siang",
+                        timeRangeLabel = "${schoolConfig.makanSiangStart}–${schoolConfig.makanSiangEnd}",
+                        showLockStatus = schoolConfig.makanSiangTimeLockEnabled,
+                        selectedValue = makanSiangMenu,
+                        options = schoolConfig.healthyMenuOptions,
+                        enabled = isMakanSiangOpen,
+                        onLockedTap = {
+                            notifyTimeLocked("Pencatatan Makan Siang terkunci. Hanya dapat diisi pukul ${schoolConfig.makanSiangStart}–${schoolConfig.makanSiangEnd}.")
+                        }
+                    ) {
+                        timeLockError = null
                         hasUserEdited = true
                         makanSiangMenu = it
                     }
-                    MealSelector("Makan Malam", makanMalamMenu, schoolConfig.healthyMenuOptions) {
+                    MealSelector(
+                        mealTitle = "Makan Malam",
+                        timeRangeLabel = "${schoolConfig.makanMalamStart}–${schoolConfig.makanMalamEnd}",
+                        showLockStatus = schoolConfig.makanMalamTimeLockEnabled,
+                        selectedValue = makanMalamMenu,
+                        options = schoolConfig.healthyMenuOptions,
+                        enabled = isMakanMalamOpen,
+                        onLockedTap = {
+                            notifyTimeLocked("Pencatatan Makan Malam terkunci. Hanya dapat diisi pukul ${schoolConfig.makanMalamStart}–${schoolConfig.makanMalamEnd}.")
+                        }
+                    ) {
+                        timeLockError = null
                         hasUserEdited = true
                         makanMalamMenu = it
                     }
@@ -685,6 +807,8 @@ private fun HabitCard(
     subtitle: String,
     icon: ImageVector,
     checked: Boolean,
+    checkboxEnabled: Boolean = true,
+    onLockedAttempt: (() -> Unit)? = null,
     onCheckedChange: (Boolean) -> Unit,
     content: @Composable () -> Unit
 ) {
@@ -697,7 +821,15 @@ private fun HabitCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (!checkboxEnabled && onLockedAttempt != null) {
+                            Modifier.clickable(onClick = onLockedAttempt)
+                        } else {
+                            Modifier
+                        }
+                    ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(icon, contentDescription = title, tint = MaterialTheme.colorScheme.primary)
@@ -706,7 +838,11 @@ private fun HabitCard(
                     Text("$number. $title", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+                Checkbox(
+                    checked = checked,
+                    enabled = checkboxEnabled,
+                    onCheckedChange = onCheckedChange
+                )
             }
             content()
         }
@@ -714,34 +850,128 @@ private fun HabitCard(
 }
 
 @Composable
-private fun PrayerRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+private fun PrayerRow(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    showLockStatus: Boolean = false,
+    extraBadge: String? = null,
+    testTag: String? = null,
+    onLockedTap: (() -> Unit)? = null,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .then(
+                if (!enabled && onLockedTap != null) {
+                    Modifier.clickable(onClick = onLockedTap)
+                } else {
+                    Modifier
+                }
+            )
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = checked,
+                enabled = enabled,
+                onCheckedChange = onCheckedChange
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (extraBadge != null) {
+                StatusBadge(extraBadge, "SUCCESS")
+            }
+            if (showLockStatus) {
+                if (enabled) {
+                    StatusBadge("Buka", "INFO")
+                } else {
+                    StatusBadge("Terkunci", "WARNING")
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun MealSelector(
     mealTitle: String,
+    timeRangeLabel: String,
+    showLockStatus: Boolean,
     selectedValue: String,
     options: List<String>,
+    enabled: Boolean = true,
+    onLockedTap: (() -> Unit)? = null,
     onSelect: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(mealTitle, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .then(
+                    if (!enabled && onLockedTap != null) {
+                        Modifier.clickable(onClick = onLockedTap)
+                    } else {
+                        Modifier
+                    }
+                ),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    mealTitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "Waktu: $timeRangeLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (showLockStatus) {
+                StatusBadge(
+                    text = if (enabled) "Buka" else "Terkunci",
+                    tone = if (enabled) "INFO" else "WARNING"
+                )
+            }
+        }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(options) { opt ->
                 FilterChip(
                     selected = selectedValue == opt,
-                    onClick = { onSelect(opt) },
+                    enabled = enabled,
+                    onClick = {
+                        if (enabled) onSelect(opt) else onLockedTap?.invoke()
+                    },
                     label = { Text(opt) }
                 )
             }
         }
         OutlinedTextField(
             value = selectedValue,
-            onValueChange = onSelect,
+            enabled = enabled,
+            onValueChange = {
+                if (enabled) onSelect(it)
+            },
             label = { Text("Menu $mealTitle") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()

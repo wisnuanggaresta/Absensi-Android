@@ -152,9 +152,24 @@ fun AdminSettingsScreen(
     var asharTime by remember(config) { mutableStateOf(config.asharTime) }
     var maghribTime by remember(config) { mutableStateOf(config.maghribTime) }
     var isyaTime by remember(config) { mutableStateOf(config.isyaTime) }
+    var subuhEndTime by remember(config) { mutableStateOf(config.subuhEndTime) }
+    var dzuhurEndTime by remember(config) { mutableStateOf(config.dzuhurEndTime) }
+    var asharEndTime by remember(config) { mutableStateOf(config.asharEndTime) }
+    var maghribEndTime by remember(config) { mutableStateOf(config.maghribEndTime) }
+    var isyaEndTime by remember(config) { mutableStateOf(config.isyaEndTime) }
+    var ibadahTimeLockEnabled by remember(config) { mutableStateOf(config.ibadahTimeLockEnabled) }
 
     var bangunStart by remember(config) { mutableStateOf(config.bangunPagiStart) }
     var bangunEnd by remember(config) { mutableStateOf(config.bangunPagiEnd) }
+    var makanPagiStart by remember(config) { mutableStateOf(config.makanPagiStart) }
+    var makanPagiEnd by remember(config) { mutableStateOf(config.makanPagiEnd) }
+    var makanPagiTimeLockEnabled by remember(config) { mutableStateOf(config.makanPagiTimeLockEnabled) }
+    var makanSiangStart by remember(config) { mutableStateOf(config.makanSiangStart) }
+    var makanSiangEnd by remember(config) { mutableStateOf(config.makanSiangEnd) }
+    var makanSiangTimeLockEnabled by remember(config) { mutableStateOf(config.makanSiangTimeLockEnabled) }
+    var makanMalamStart by remember(config) { mutableStateOf(config.makanMalamStart) }
+    var makanMalamEnd by remember(config) { mutableStateOf(config.makanMalamEnd) }
+    var makanMalamTimeLockEnabled by remember(config) { mutableStateOf(config.makanMalamTimeLockEnabled) }
     var tidurStart by remember(config) { mutableStateOf(config.tidurCepatStart) }
     var tidurEnd by remember(config) { mutableStateOf(config.tidurCepatEnd) }
     var timeLockEnabled by remember(config) { mutableStateOf(config.g7kaihTimeLockEnabled) }
@@ -473,7 +488,7 @@ fun AdminSettingsScreen(
                 }
             }
 
-            // WIB Prayer Presets
+            // WIB Prayer Presets & Ibadah Time Lock
             item {
                 Card(
                     shape = RoundedCornerShape(18.dp),
@@ -483,7 +498,7 @@ fun AdminSettingsScreen(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Preset Jadwal Salat Wilayah (WIB)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Jadwal Salat 5 Waktu & Kunci Waktu Ibadah", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(TimeAndLocationUtils.WIB_PRAYER_PRESETS) { preset ->
                                 FilterChip(
@@ -495,19 +510,54 @@ fun AdminSettingsScreen(
                                         asharTime = preset.ashar
                                         maghribTime = preset.maghrib
                                         isyaTime = preset.isya
+                                        subuhEndTime = preset.subuhEnd
+                                        dzuhurEndTime = preset.dzuhurEnd
+                                        asharEndTime = preset.asharEnd
+                                        maghribEndTime = preset.maghribEnd
+                                        isyaEndTime = preset.isyaEnd
                                     },
                                     label = { Text(preset.regionName) }
                                 )
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(value = subuhTime, onValueChange = { subuhTime = it }, label = { Text("Subuh") }, singleLine = true, modifier = Modifier.weight(1f))
-                            OutlinedTextField(value = dzuhurTime, onValueChange = { dzuhurTime = it }, label = { Text("Dzuhur") }, singleLine = true, modifier = Modifier.weight(1f))
-                            OutlinedTextField(value = asharTime, onValueChange = { asharTime = it }, label = { Text("Ashar") }, singleLine = true, modifier = Modifier.weight(1f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Kunci Waktu Ibadah (5 Waktu Shalat)", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "Di luar jam shalat yang ditentukan, siswa tidak bisa mencatat ibadah.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = ibadahTimeLockEnabled,
+                                onCheckedChange = { ibadahTimeLockEnabled = it },
+                                modifier = Modifier.testTag("toggle_ibadah_time_lock_switch")
+                            )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(value = maghribTime, onValueChange = { maghribTime = it }, label = { Text("Maghrib") }, singleLine = true, modifier = Modifier.weight(1f))
-                            OutlinedTextField(value = isyaTime, onValueChange = { isyaTime = it }, label = { Text("Isya") }, singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedTextField(value = subuhTime, onValueChange = { subuhTime = it }, label = { Text("Subuh Mulai") }, singleLine = true, modifier = Modifier.weight(1f).testTag("subuh_start_input"))
+                            OutlinedTextField(value = subuhEndTime, onValueChange = { subuhEndTime = it }, label = { Text("Subuh Selesai") }, singleLine = true, modifier = Modifier.weight(1f).testTag("subuh_end_input"))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = dzuhurTime, onValueChange = { dzuhurTime = it }, label = { Text("Dzuhur Mulai") }, singleLine = true, modifier = Modifier.weight(1f).testTag("dzuhur_start_input"))
+                            OutlinedTextField(value = dzuhurEndTime, onValueChange = { dzuhurEndTime = it }, label = { Text("Dzuhur Selesai") }, singleLine = true, modifier = Modifier.weight(1f).testTag("dzuhur_end_input"))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = asharTime, onValueChange = { asharTime = it }, label = { Text("Ashar Mulai") }, singleLine = true, modifier = Modifier.weight(1f).testTag("ashar_start_input"))
+                            OutlinedTextField(value = asharEndTime, onValueChange = { asharEndTime = it }, label = { Text("Ashar Selesai") }, singleLine = true, modifier = Modifier.weight(1f).testTag("ashar_end_input"))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = maghribTime, onValueChange = { maghribTime = it }, label = { Text("Maghrib Mulai") }, singleLine = true, modifier = Modifier.weight(1f).testTag("maghrib_start_input"))
+                            OutlinedTextField(value = maghribEndTime, onValueChange = { maghribEndTime = it }, label = { Text("Maghrib Selesai") }, singleLine = true, modifier = Modifier.weight(1f).testTag("maghrib_end_input"))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = isyaTime, onValueChange = { isyaTime = it }, label = { Text("Isya Mulai") }, singleLine = true, modifier = Modifier.weight(1f).testTag("isya_start_input"))
+                            OutlinedTextField(value = isyaEndTime, onValueChange = { isyaEndTime = it }, label = { Text("Isya Selesai") }, singleLine = true, modifier = Modifier.weight(1f).testTag("isya_end_input"))
                         }
                     }
                 }
@@ -572,7 +622,7 @@ fun AdminSettingsScreen(
                 }
             }
 
-            // Dynamic Healthy Menu Options
+            // Dynamic Healthy Menu Options & Time Lock
             item {
                 Card(
                     shape = RoundedCornerShape(18.dp),
@@ -582,7 +632,47 @@ fun AdminSettingsScreen(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Pilihan Menu Makan Sehat & Bergizi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Makan Sehat & Bergizi (Menu & Kunci Waktu Per Jadwal)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        MealLockConfigSection(
+                            title = "Penguncian Waktu Makan Pagi",
+                            subtitle = "Di luar jam mulai & selesai, siswa tidak dapat mencatat Makan Pagi / Sarapan.",
+                            enabled = makanPagiTimeLockEnabled,
+                            onEnabledChange = { makanPagiTimeLockEnabled = it },
+                            startTime = makanPagiStart,
+                            onStartTimeChange = { makanPagiStart = it },
+                            endTime = makanPagiEnd,
+                            onEndTimeChange = { makanPagiEnd = it },
+                            switchTag = "toggle_makan_pagi_time_lock_switch",
+                            startTag = "makan_pagi_start_input",
+                            endTag = "makan_pagi_end_input"
+                        )
+                        MealLockConfigSection(
+                            title = "Penguncian Waktu Makan Siang",
+                            subtitle = "Di luar jam mulai & selesai, siswa tidak dapat mencatat Makan Siang.",
+                            enabled = makanSiangTimeLockEnabled,
+                            onEnabledChange = { makanSiangTimeLockEnabled = it },
+                            startTime = makanSiangStart,
+                            onStartTimeChange = { makanSiangStart = it },
+                            endTime = makanSiangEnd,
+                            onEndTimeChange = { makanSiangEnd = it },
+                            switchTag = "toggle_makan_siang_time_lock_switch",
+                            startTag = "makan_siang_start_input",
+                            endTag = "makan_siang_end_input"
+                        )
+                        MealLockConfigSection(
+                            title = "Penguncian Waktu Makan Malam",
+                            subtitle = "Di luar jam mulai & selesai, siswa tidak dapat mencatat Makan Malam.",
+                            enabled = makanMalamTimeLockEnabled,
+                            onEnabledChange = { makanMalamTimeLockEnabled = it },
+                            startTime = makanMalamStart,
+                            onStartTimeChange = { makanMalamStart = it },
+                            endTime = makanMalamEnd,
+                            onEndTimeChange = { makanMalamEnd = it },
+                            switchTag = "toggle_makan_malam_time_lock_switch",
+                            startTag = "makan_malam_start_input",
+                            endTag = "makan_malam_end_input"
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -627,6 +717,22 @@ fun AdminSettingsScreen(
             item {
                 Button(
                     onClick = {
+                        val timeFields = listOf(
+                            subuhTime, subuhEndTime,
+                            dzuhurTime, dzuhurEndTime,
+                            asharTime, asharEndTime,
+                            maghribTime, maghribEndTime,
+                            isyaTime, isyaEndTime,
+                            bangunStart, bangunEnd,
+                            makanPagiStart, makanPagiEnd,
+                            makanSiangStart, makanSiangEnd,
+                            makanMalamStart, makanMalamEnd,
+                            tidurStart, tidurEnd
+                        )
+                        if (timeFields.any { TimeAndLocationUtils.parseMinutes(it) == null }) {
+                            onFeedback("Pastikan semua format jam menggunakan HH:mm yang valid (contoh 04:15).")
+                            return@Button
+                        }
                         val updated = config.copy(
                             latitude = latText.toDoubleOrNull() ?: config.latitude,
                             longitude = lngText.toDoubleOrNull() ?: config.longitude,
@@ -642,8 +748,23 @@ fun AdminSettingsScreen(
                             asharTime = asharTime.trim(),
                             maghribTime = maghribTime.trim(),
                             isyaTime = isyaTime.trim(),
+                            subuhEndTime = subuhEndTime.trim(),
+                            dzuhurEndTime = dzuhurEndTime.trim(),
+                            asharEndTime = asharEndTime.trim(),
+                            maghribEndTime = maghribEndTime.trim(),
+                            isyaEndTime = isyaEndTime.trim(),
+                            ibadahTimeLockEnabled = ibadahTimeLockEnabled,
                             bangunPagiStart = bangunStart.trim(),
                             bangunPagiEnd = bangunEnd.trim(),
+                            makanPagiStart = makanPagiStart.trim(),
+                            makanPagiEnd = makanPagiEnd.trim(),
+                            makanPagiTimeLockEnabled = makanPagiTimeLockEnabled,
+                            makanSiangStart = makanSiangStart.trim(),
+                            makanSiangEnd = makanSiangEnd.trim(),
+                            makanSiangTimeLockEnabled = makanSiangTimeLockEnabled,
+                            makanMalamStart = makanMalamStart.trim(),
+                            makanMalamEnd = makanMalamEnd.trim(),
+                            makanMalamTimeLockEnabled = makanMalamTimeLockEnabled,
                             tidurCepatStart = tidurStart.trim(),
                             tidurCepatEnd = tidurEnd.trim(),
                             g7kaihTimeLockEnabled = timeLockEnabled,
@@ -1067,3 +1188,57 @@ fun ChangeOwnCredentialsDialog(
         }
     )
 }
+
+@Composable
+private fun MealLockConfigSection(
+    title: String,
+    subtitle: String,
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    startTime: String,
+    onStartTimeChange: (String) -> Unit,
+    endTime: String,
+    onEndTimeChange: (String) -> Unit,
+    switchTag: String,
+    startTag: String,
+    endTag: String
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = enabled,
+                onCheckedChange = onEnabledChange,
+                modifier = Modifier.testTag(switchTag)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = startTime,
+                onValueChange = onStartTimeChange,
+                label = { Text("Waktu Mulai (HH:mm)") },
+                singleLine = true,
+                modifier = Modifier.weight(1f).testTag(startTag)
+            )
+            OutlinedTextField(
+                value = endTime,
+                onValueChange = onEndTimeChange,
+                label = { Text("Waktu Selesai (HH:mm)") },
+                singleLine = true,
+                modifier = Modifier.weight(1f).testTag(endTag)
+            )
+        }
+    }
+}
+

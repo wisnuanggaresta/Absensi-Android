@@ -112,8 +112,23 @@ service cloud.firestore {
              optStr(data, 'asharTime', 10) &&
              optStr(data, 'maghribTime', 10) &&
              optStr(data, 'isyaTime', 10) &&
+             optStr(data, 'subuhEndTime', 10) &&
+             optStr(data, 'dzuhurEndTime', 10) &&
+             optStr(data, 'asharEndTime', 10) &&
+             optStr(data, 'maghribEndTime', 10) &&
+             optStr(data, 'isyaEndTime', 10) &&
+             (!('ibadahTimeLockEnabled' in data) || data.ibadahTimeLockEnabled is bool) &&
              optStr(data, 'bangunPagiStart', 10) &&
              optStr(data, 'bangunPagiEnd', 10) &&
+             optStr(data, 'makanPagiStart', 10) &&
+             optStr(data, 'makanPagiEnd', 10) &&
+             (!('makanPagiTimeLockEnabled' in data) || data.makanPagiTimeLockEnabled is bool) &&
+             optStr(data, 'makanSiangStart', 10) &&
+             optStr(data, 'makanSiangEnd', 10) &&
+             (!('makanSiangTimeLockEnabled' in data) || data.makanSiangTimeLockEnabled is bool) &&
+             optStr(data, 'makanMalamStart', 10) &&
+             optStr(data, 'makanMalamEnd', 10) &&
+             (!('makanMalamTimeLockEnabled' in data) || data.makanMalamTimeLockEnabled is bool) &&
              optStr(data, 'tidurCepatStart', 10) &&
              optStr(data, 'tidurCepatEnd', 10) &&
              (!('g7kaihTimeLockEnabled' in data) || data.g7kaihTimeLockEnabled is bool) &&
